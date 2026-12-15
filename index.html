@@ -192,6 +192,7 @@
       border: 4px solid #fff; 
       box-shadow: 0 8px 20px rgba(255, 20, 147, 0.25); 
       margin: 10px 0;
+      pointer-events: none;
     }
 
     .ribbon-badge {
@@ -381,10 +382,10 @@
             <span class="teddy-tag">🧸 Love You Endless 💕</span>
           </div>
 
-          <!-- VIDEO IN THE MIDDLE -->
+          <!-- VIDEO IN THE MIDDLE (MUTED & LOOPED SO BACKGROUND MUSIC CONTINUES) -->
           <div class="lined-paper-card memory-slide">
             <span class="ribbon-badge">🎬 Memory 4/11 (Special Video)</span>
-            <video id="slow-mo-video" controls playsinline src="WhatsApp Video 2026-12-15 at 2.24.57 AM.mp4"></video>
+            <video id="slow-mo-video" muted autoplay loop playsinline src="WhatsApp Video 2026-12-15 at 2.24.57 AM.mp4"></video>
             <div class="message-box">"Every girl's dream is to see her man in Ayyappa Mala and receive Swamy Ayyappa's divine blessings. 🥹🙏❤️ And today, seeing us living this beautiful moment makes my heart so happy. My dream, my love, my biggest blessing. 🖤♾️ Swamiye Saranam Ayyappa! 🙏❤️" 🎥💕</div>
             <span class="teddy-tag">🧸 Pure Magic 🧸</span>
           </div>
@@ -449,11 +450,11 @@
             <span class="teddy-tag">🧸 My Lifeline❤️</span>
           </div>
 
-	        <!-- PHOTO 11 (Replace 10.jpeg with your 10th photo's exact filename if different) -->
+	        <!-- PHOTO 11 -->
           <div class="lined-paper-card memory-slide">
             <span class="ribbon-badge">🎀 Memory 11/11</span>
             <div class="photo-frame">
-              <img class="auto-photo" data-names="10,10" src="WhatsApp Image 2026-12-15 at 1.44.43 AM (1)">
+              <img class="auto-photo" data-names="WhatsApp Image 2026-12-15 at 1.44.43 AM (1),11,10" src="WhatsApp Image 2026-12-15 at 1.44.43 AM (1).jpeg">
             </div>
             <div class="message-box">"Just two souls, one beautiful bond, and a lifetime of dreams together. ❤️♾️" 🎉🎂</div>
             <span class="teddy-tag">🧸 Happy Birthday Handsome!!❤️</span>
@@ -548,11 +549,49 @@
       };
     });
 
+    // KEEP BACKGROUND MUSIC PLAYING CONTINUOUSLY AFTER QUIZ IS ANSWERED
+    const bgMusicEl = document.getElementById('bg-music');
+    let keepMusicPlaying = false;
+
+    function ensureBgMusic() {
+      if (keepMusicPlaying && bgMusicEl) {
+        if (bgMusicEl.ended || (bgMusicEl.duration && bgMusicEl.currentTime >= bgMusicEl.duration - 0.2)) {
+          bgMusicEl.currentTime = 0;
+        }
+        if (bgMusicEl.paused) {
+          bgMusicEl.play().catch(e => console.log(e));
+        }
+      }
+    }
+
+    if (bgMusicEl) {
+      bgMusicEl.addEventListener('pause', () => {
+        if (keepMusicPlaying) {
+          bgMusicEl.play().catch(e => console.log(e));
+        }
+      });
+
+      bgMusicEl.addEventListener('ended', () => {
+        if (keepMusicPlaying) {
+          bgMusicEl.currentTime = 0;
+          bgMusicEl.play().catch(e => console.log(e));
+        }
+      });
+    }
+
+    setInterval(() => {
+      ensureBgMusic();
+    }, 1000);
+
     // DYNAMIC SLOW-MOTION TRIGGER FOR VIDEO
     const slowMoVid = document.getElementById('slow-mo-video');
     const FACE_REVEAL_TIME = 2.0; // Seconds into video when his face appears
 
     if (slowMoVid) {
+      slowMoVid.defaultMuted = true;
+      slowMoVid.muted = true;
+      slowMoVid.volume = 0;
+
       slowMoVid.addEventListener('timeupdate', () => {
         if (slowMoVid.currentTime >= FACE_REVEAL_TIME) {
           slowMoVid.playbackRate = 0.5; // Slow down to 50% speed right when his face is visible
@@ -627,17 +666,20 @@
         }
       });
 
-      const bgMusic = document.getElementById('bg-music');
+      ensureBgMusic();
 
-      // PLAY VIDEO SLIDE LOGIC & PAUSE BG MUSIC DURING VIDEO
+      // PLAY MUTED VIDEO SLIDE WITHOUT STEALING AUDIO FOCUS
       if (slides[index].contains(slowMoVid)) {
-        if (bgMusic) bgMusic.pause();
+        slowMoVid.defaultMuted = true;
+        slowMoVid.muted = true;
+        slowMoVid.volume = 0;
         slowMoVid.currentTime = 0;
         slowMoVid.playbackRate = 1.0;
-        slowMoVid.play().catch(e => console.log(e));
-      } else {
-        if (slowMoVid) slowMoVid.pause();
-        if (bgMusic && bgMusic.paused) bgMusic.play().catch(e => console.log(e));
+        slowMoVid.play().then(() => {
+          ensureBgMusic();
+        }).catch(e => console.log(e));
+      } else if (slowMoVid) {
+        slowMoVid.pause();
       }
 
       document.getElementById('prev-btn').style.opacity = index === 0 ? "0.4" : "1";
@@ -653,6 +695,7 @@
     }
 
     function nextSlide() {
+      ensureBgMusic();
       if (currentSlide < slides.length - 1) {
         currentSlide++;
         showSlide(currentSlide);
@@ -660,6 +703,7 @@
     }
 
     function prevSlide() {
+      ensureBgMusic();
       if (currentSlide > 0) {
         currentSlide--;
         showSlide(currentSlide);
@@ -667,14 +711,14 @@
     }
 
     function rightAnswer() {
-      const bgMusic = document.getElementById('bg-music');
-      if (bgMusic) {
-        bgMusic.play().catch(err => console.log("Music play blocked:", err));
-      }
+      keepMusicPlaying = true;
+      ensureBgMusic();
 
       const winAudio = document.getElementById('win-sound');
       winAudio.currentTime = 0;
-      winAudio.play().catch(e => console.log(e));
+      winAudio.play().then(() => {
+        ensureBgMusic();
+      }).catch(e => console.log(e));
 
       document.getElementById('quiz-page').style.display = 'none';
       document.getElementById('main-birthday-content').style.display = 'block';
@@ -690,14 +734,14 @@
     }
 
     function openFinalMessage() {
+      keepMusicPlaying = true;
+      ensureBgMusic();
+
       document.getElementById('final-msg-btn').style.display = 'none';
       document.getElementById('nav-controls').style.display = 'none';
       
       const letter = document.getElementById('final-letter');
       letter.style.display = 'block';
-
-      const bgMusic = document.getElementById('bg-music');
-      if (bgMusic) { bgMusic.pause(); }
 
       confetti({
         particleCount: 250,
@@ -710,13 +754,13 @@
     }
 
     function openUltraFinalPage() {
+      keepMusicPlaying = true;
+      ensureBgMusic();
+
       document.getElementById('main-birthday-content').style.display = 'none';
       document.getElementById('ultra-final-page').style.display = 'block';
 
       window.scrollTo({ top: 0, behavior: 'smooth' });
-
-      const bgMusic = document.getElementById('bg-music');
-      if (bgMusic) { bgMusic.play().catch(e => console.log(e)); }
 
       confetti({
         particleCount: 300,
