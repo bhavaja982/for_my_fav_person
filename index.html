@@ -198,7 +198,7 @@
 
           <div class="lined-paper-card memory-slide">
             <span class="ribbon-badge">🎬 Memory 4/11 (Special Video)</span>
-            <video id="slow-mo-video" muted autoplay loop playsinline src="WhatsApp Video 2026-12-15 at 2.24.57 AM.mp4"></video>
+            <video id="slow-mo-video" muted autoplay loop playsinline webkit-playsinline disableRemotePlayback src="WhatsApp Video 2026-12-15 at 2.24.57 AM.mp4"></video>
             <div class="message-box">"Every girl's dream is to see her man in Ayyappa Mala and receive Swamy Ayyappa's divine blessings. 🥹🙏❤️ And today, seeing us living this beautiful moment makes my heart so happy. My dream, my love, my biggest blessing. 🖤♾️ Swamiye Saranam Ayyappa! 🙏❤️" 🎥💕</div>
             <span class="teddy-tag">🧸 Pure Magic 🧸</span>
           </div>
@@ -247,7 +247,9 @@
 
           <div class="lined-paper-card memory-slide">
             <span class="ribbon-badge">🎀 Memory 11/11</span>
-            <div class="photo-frame"><img class="auto-photo" data-names="WhatsApp Image 2026-12-15 at 1.44.43 AM (1),11,10" src="WhatsApp Image 2026-12-15 at 1.44.43 AM (1).jpeg"></div>
+            <div class="photo-frame">
+              <img src="WhatsApp Image 2026-12-15 at 1.44.43 AM (1).jpeg" alt="Memory 11">
+            </div>
             <div class="message-box">"Just two souls, one beautiful bond, and a lifetime of dreams together. ❤️♾️" 🎉🎂</div>
             <span class="teddy-tag">🧸 Happy Birthday Handsome!!❤️</span>
           </div>
@@ -320,25 +322,53 @@
     const bgMusicEl = document.getElementById('bg-music');
     let keepMusicPlaying = false;
 
-    function ensureBgMusic() {
+    function forcePlayBgMusic() {
       if (!keepMusicPlaying || !bgMusicEl) return;
-      if (bgMusicEl.ended || (bgMusicEl.duration && bgMusicEl.currentTime >= bgMusicEl.duration - 0.2)) {
+      bgMusicEl.volume = 1.0;
+      if (bgMusicEl.ended || (bgMusicEl.duration && bgMusicEl.currentTime >= bgMusicEl.duration - 0.25)) {
         bgMusicEl.currentTime = 0;
       }
-      if (bgMusicEl.paused) bgMusicEl.play().catch(() => {});
+      if (bgMusicEl.paused) {
+        const playPromise = bgMusicEl.play();
+        if (playPromise !== undefined) {
+          playPromise.catch(() => {});
+        }
+      }
     }
 
     if (bgMusicEl) {
-      bgMusicEl.addEventListener('pause', ensureBgMusic);
-      bgMusicEl.addEventListener('ended', () => { bgMusicEl.currentTime = 0; ensureBgMusic(); });
+      bgMusicEl.addEventListener('pause', () => {
+        if (keepMusicPlaying) {
+          setTimeout(forcePlayBgMusic, 50);
+        }
+      });
+      bgMusicEl.addEventListener('ended', () => {
+        bgMusicEl.currentTime = 0;
+        forcePlayBgMusic();
+      });
     }
-    setInterval(ensureBgMusic, 1000);
+
+    // Resume music on any tap/click anywhere on the screen if browser paused it
+    document.addEventListener('click', () => {
+      if (keepMusicPlaying && bgMusicEl && bgMusicEl.paused) {
+        forcePlayBgMusic();
+      }
+    }, true);
+
+    setInterval(() => {
+      if (keepMusicPlaying && bgMusicEl && bgMusicEl.paused) {
+        forcePlayBgMusic();
+      }
+    }, 800);
 
     const slowMoVid = document.getElementById('slow-mo-video');
     if (slowMoVid) {
       slowMoVid.defaultMuted = true;
       slowMoVid.muted = true;
       slowMoVid.volume = 0;
+      slowMoVid.addEventListener('play', () => {
+        setTimeout(forcePlayBgMusic, 100);
+      });
       slowMoVid.addEventListener('timeupdate', () => {
         slowMoVid.playbackRate = slowMoVid.currentTime >= 2.0 ? 0.5 : 1.0;
       });
@@ -392,7 +422,7 @@
 
     function showSlide(index) {
       slides.forEach((slide, i) => slide.classList.toggle('active-slide', i === index));
-      ensureBgMusic();
+      forcePlayBgMusic();
 
       if (slides[index].contains(slowMoVid)) {
         slowMoVid.defaultMuted = true;
@@ -400,7 +430,12 @@
         slowMoVid.volume = 0;
         slowMoVid.currentTime = 0;
         slowMoVid.playbackRate = 1.0;
-        slowMoVid.play().then(ensureBgMusic).catch(() => {});
+        slowMoVid.play()
+          .then(() => {
+            forcePlayBgMusic();
+            setTimeout(forcePlayBgMusic, 150);
+          })
+          .catch(() => {});
       } else if (slowMoVid) {
         slowMoVid.pause();
       }
@@ -411,15 +446,29 @@
       document.getElementById('final-msg-btn').style.display = index === slides.length - 1 ? 'block' : 'none';
     }
 
-    function nextSlide() { ensureBgMusic(); if (currentSlide < slides.length - 1) showSlide(++currentSlide); }
-    function prevSlide() { ensureBgMusic(); if (currentSlide > 0) showSlide(--currentSlide); }
+    function nextSlide() {
+      forcePlayBgMusic();
+      if (currentSlide < slides.length - 1) showSlide(++currentSlide);
+    }
+
+    function prevSlide() {
+      forcePlayBgMusic();
+      if (currentSlide > 0) showSlide(--currentSlide);
+    }
 
     function rightAnswer() {
       keepMusicPlaying = true;
-      ensureBgMusic();
+      if (bgMusicEl) {
+        bgMusicEl.currentTime = 0;
+        bgMusicEl.play().catch(() => {});
+      }
       const winAudio = document.getElementById('win-sound');
-      winAudio.currentTime = 0;
-      winAudio.play().then(ensureBgMusic).catch(() => {});
+      if (winAudio) {
+        winAudio.currentTime = 0;
+        winAudio.play()
+          .then(() => setTimeout(forcePlayBgMusic, 100))
+          .catch(() => {});
+      }
       document.getElementById('quiz-page').style.display = 'none';
       document.getElementById('main-birthday-content').style.display = 'block';
       showSlide(0);
@@ -428,22 +477,24 @@
 
     function openFinalMessage() {
       keepMusicPlaying = true;
-      ensureBgMusic();
+      forcePlayBgMusic();
       document.getElementById('final-msg-btn').style.display = 'none';
       document.getElementById('nav-controls').style.display = 'none';
       const letter = document.getElementById('final-letter');
       letter.style.display = 'block';
       confetti({ particleCount: 250, spread: 120, origin: { y: 0.7 }, colors: ['#ff1493', '#ff416c', '#ffffff', '#ffd700', '#ffb6c1'] });
       letter.scrollIntoView({ behavior: 'smooth' });
+      setTimeout(forcePlayBgMusic, 200);
     }
 
     function openUltraFinalPage() {
       keepMusicPlaying = true;
-      ensureBgMusic();
+      forcePlayBgMusic();
       document.getElementById('main-birthday-content').style.display = 'none';
       document.getElementById('ultra-final-page').style.display = 'block';
       window.scrollTo({ top: 0, behavior: 'smooth' });
       confetti({ particleCount: 300, spread: 140, origin: { y: 0.5 }, colors: ['#ff1493', '#ff416c', '#ffffff', '#ffd700', '#ffb6c1', '#00ffff'] });
+      setTimeout(forcePlayBgMusic, 200);
     }
   </script>
 </body>
